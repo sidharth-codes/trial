@@ -22,7 +22,7 @@
             align-items: center;
             height: 100vh;
             overflow: hidden;
-            touch-action: manipulation; /* Prevents double-tap zooming on mobile */
+            touch-action: manipulation;
         }
 
         .terminal {
@@ -54,10 +54,10 @@
             background: #000;
             border: 1px solid #333;
             color: var(--neon-pink);
-            padding: 12px; /* Slightly larger targets for mobile thumbs */
+            padding: 12px;
             margin-top: 10px;
             outline: none;
-            font-size: 1rem; /* Prevents iOS from auto-zooming into inputs */
+            font-size: 1rem;
         }
 
         .username-box input {
@@ -81,7 +81,7 @@
             display: flex; align-items: center; justify-content: center;
             cursor: grab;
             position: relative;
-            touch-action: none; /* Crucial for mobile drag physics */
+            touch-action: none;
         }
         .dial-inner {
             width: 80px; height: 80px;
@@ -135,7 +135,7 @@
         <div class="username-box">
             <input type="text" id="userInput" placeholder="Type 'ADMIN' here..." autocomplete="off" enterkeyhint="done">
         </div>
-        <p class="hint" id="userHint">Warning: Keyboard Matrix Desynced</p>
+        <p class="hint" id="userHint">Warning: Alphabetical Layout Injected</p>
     </div>
 
     <div class="task-section locked" id="task2">
@@ -179,7 +179,7 @@
                 qText.classList.add('success-flash');
                 qText.textContent = "GATE 0: VERIFIED ✓";
                 qInput.disabled = true;
-                qInput.blur(); // Dismiss mobile keyboard
+                qInput.blur();
                 document.getElementById('task1').classList.remove('locked');
                 document.getElementById('userInput').focus();
             }
@@ -191,7 +191,6 @@
         }
     }
 
-    // Listens for mobile "Go/Enter/Done" buttons smoothly
     qInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
@@ -199,13 +198,34 @@
         }
     });
 
-    // --- STEP 1: LOGIC (QWERTY DE-SYNCHRONIZATION) ---
+    // --- STEP 1: LOGIC (ABCD ALPHABET MATRIX INTERCEPT) ---
     const userInput = document.getElementById('userInput');
     const userHint = document.getElementById('userHint');
     
-    const qwertyShiftCodes = {
-        'KeyS': 'A', 'KeyF': 'D', 'Comma': 'M', 'KeyO': 'I', 'KeyM': 'N'
+    // Maps standard physical text characters to an alphabetical keyboard matrix layout position
+    const abcdKeyboardMap = {
+        'q': 'A', 'w': 'B', 'e': 'C', 'r': 'D', 't': 'E', 'y': 'F', 'u': 'G', 'i': 'H', 'o': 'I', 'p': 'J',
+        'a': 'K', 's': 'L', 'd': 'M', 'f': 'N', 'g': 'O', 'h': 'P', 'j': 'Q', 'k': 'R', 'l': 'S',
+        'z': 'T', 'x': 'U', 'c': 'V', 'v': 'W', 'b': 'X', 'n': 'Y', 'm': 'Z'
     };
+
+    userInput.addEventListener('input', (e) => {
+        const currentVal = userInput.value;
+        if (currentVal.length === 0) return;
+        
+        const lastChar = currentVal.charAt(currentVal.length - 1).toLowerCase();
+        const baseString = currentVal.substring(0, currentVal.length - 1);
+
+        if (abcdKeyboardMap[lastChar]) {
+            userInput.value = baseString + abcdKeyboardMap[lastChar];
+        } else {
+            userInput.value = baseString + "X";
+        }
+
+        if (userInput.value === "ADMIN") {
+            triggerUsernameSuccess();
+        }
+    });
 
     userInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
@@ -215,39 +235,19 @@
             } else {
                 alert("INVALID USERNAME PROFILE");
             }
-            return;
-        }
-
-        if (e.key.length !== 1) return; 
-        e.preventDefault(); 
-        
-        if (qwertyShiftCodes[e.code]) {
-            const finalChar = qwertyShiftCodes[e.code];
-            const start = userInput.selectionStart;
-            const end = userInput.selectionEnd;
-            userInput.value = userInput.value.substring(0, start) + finalChar + userInput.value.substring(end);
-            userInput.setSelectionRange(start + 1, start + 1);
-        } else {
-            const start = userInput.selectionStart;
-            userInput.value = userInput.value.substring(0, start) + "X" + userInput.value.substring(userInput.selectionEnd);
-            userInput.setSelectionRange(start + 1, start + 1);
-        }
-
-        if (userInput.value === "ADMIN") {
-            triggerUsernameSuccess();
         }
     });
 
     function triggerUsernameSuccess() {
         userInput.disabled = true;
-        userInput.blur(); // Dismiss mobile keyboard
+        userInput.blur();
         userHint.textContent = "GATE 1: ACCESS GRANTED ✓";
         userHint.classList.add('success-flash');
         document.getElementById('task1').classList.add('locked');
         document.getElementById('task2').classList.remove('locked');
     }
 
-    // --- STEP 2: LOGIC (ROTARY PASSWORD WITH MOBILE TOUCH INTERACTION) ---
+    // --- STEP 2: LOGIC (ROTARY PASSWORD WITH MOBILE TOUCH) ---
     const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$".split("");
     const targetPassword = ["P", "4", "$", "$", "W", "0", "R", "D"];
     let enteredPassword = [];
@@ -297,12 +297,10 @@
         charDisplay.style.transform = `rotate(${-rotation}rad)`;
     }
 
-    // Desktop Mouse Events
     dialZone.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
     document.addEventListener('mousemove', (e) => updateDrag(e.clientX, e.clientY));
     document.addEventListener('mouseup', () => isDragging = false);
 
-    // Mobile Touch Events 
     dialZone.addEventListener('touchstart', (e) => {
         const touch = e.touches[0];
         startDrag(touch.clientX, touch.clientY);
