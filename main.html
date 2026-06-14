@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOGIN: THE GAUNTLET OVERDRIVE</title>
+    <style>
+        :root {
+            --neon-blue: #00f2ff;
+            --neon-pink: #ff0077;
+            --dark-bg: #05070a;
+            --panel-bg: #0d1117;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Courier New', monospace; }
+        
+        body {
+            background-color: var(--dark-bg);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .terminal {
+            width: 440px;
+            background: var(--panel-bg);
+            border: 1px solid #30363d;
+            padding: 25px;
+            border-radius: 4px;
+            box-shadow: 0 0 40px rgba(0, 242, 255, 0.1);
+        }
+
+        h1 { font-size: 1rem; text-align: center; margin-bottom: 20px; color: var(--neon-blue); text-transform: uppercase; }
+
+        .task-section {
+            margin-bottom: 15px;
+            padding: 15px;
+            border: 1px solid #1f242c;
+            background: #090c10;
+            position: relative;
+            transition: all 0.3s;
+        }
+
+        .locked { filter: grayscale(1) blur(2px); pointer-events: none; opacity: 0.2; }
+
+        /* Step Inputs */
+        .question-box input, .username-box input {
+            width: 100%;
+            background: #000;
+            border: 1px solid #333;
+            color: var(--neon-pink);
+            padding: 8px;
+            margin-top: 10px;
+            outline: none;
+        }
+
+        .username-box input {
+            color: var(--neon-blue);
+            letter-spacing: 1px;
+        }
+
+        /* Step 2: Drag-to-Rotate Circle */
+        .target-pass-display {
+            text-align: center;
+            font-size: 0.85rem;
+            margin-bottom: 12px;
+            color: #8899a6;
+        }
+
+        .rotary-box { display: flex; align-items: center; justify-content: center; gap: 20px; margin-top: 10px; }
+        .dial-container {
+            width: 100px; height: 100px;
+            border: 2px dashed #444;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            cursor: grab;
+            position: relative;
+            touch-action: none;
+        }
+        .dial-inner {
+            width: 80px; height: 80px;
+            border: 3px solid var(--neon-blue);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.8rem; font-weight: bold;
+            pointer-events: none;
+        }
+        .dial-indicator {
+            position: absolute; top: -5px; width: 4px; height: 15px; background: var(--neon-pink);
+        }
+
+        .pass-slots { display: flex; gap: 4px; justify-content: center; margin-bottom: 15px; }
+        .slot { width: 28px; height: 35px; border-bottom: 2px solid #333; text-align: center; font-size: 1.1rem; }
+        .slot.active { border-color: var(--neon-blue); }
+        .slot.wrong-lock { border-color: var(--neon-pink); color: var(--neon-pink); }
+
+        .arrow-btn {
+            background: #333; color: white; border: none; width: 40px; height: 40px;
+            border-radius: 4px; cursor: pointer; font-size: 1.2rem;
+        }
+        .arrow-btn:hover { background: var(--neon-blue); color: #000; }
+
+        /* Step 3: Spam */
+        #signInBtn {
+            width: 100%; padding: 12px; border: 1px solid #333; background: #161b22;
+            color: #555; font-weight: bold; cursor: not-allowed;
+        }
+        #signInBtn.ready { color: var(--neon-blue); border-color: var(--neon-blue); cursor: pointer; }
+        .progress-bar { width: 100%; height: 6px; background: #111; margin-top: 10px; display: none; }
+        #fill { height: 100%; background: var(--neon-pink); width: 0%; transition: width 0.1s; }
+
+        .hint { font-size: 0.6rem; color: #444; margin-top: 5px; text-transform: uppercase; }
+        .success-flash { color: #00ff66 !important; }
+    </style>
+</head>
+<body>
+
+<div class="terminal">
+    <h1>System Integrity Check</h1>
+
+    <div class="task-section" id="task0">
+        <p id="qText" style="font-size: 0.8rem;">Q: What color is a mirror?</p>
+        <div class="question-box">
+            <input type="text" id="qInput" placeholder="Answer..." autocomplete="off">
+        </div>
+        <p class="hint">Stage 1: Identity Interview</p>
+    </div>
+
+    <div class="task-section locked" id="task1">
+        <p style="font-size: 0.8rem;">Target Username: <span style="color: var(--neon-pink);">ADMIN</span></p>
+        <div class="username-box">
+            <input type="text" id="userInput" placeholder="Type 'ADMIN' here..." autocomplete="off">
+        </div>
+        <p class="hint" id="userHint">Warning: Keyboard Matrix Desynced</p>
+    </div>
+
+    <div class="task-section locked" id="task2">
+        <div class="target-pass-display">Target Cipher: <span style="color: var(--neon-blue); font-weight: bold; letter-spacing: 2px;">P4$$W0RD</span></div>
+        <div class="pass-slots" id="slotsContainer"></div>
+        <div class="rotary-box">
+            <div class="dial-container" id="dialZone">
+                <div class="dial-indicator"></div>
+                <div class="dial-inner" id="charDisplay">A</div>
+            </div>
+            <button class="arrow-btn" id="nextChar">OK</button>
+        </div>
+        <p class="hint" style="text-align: center;" id="passHint">Click & Drag circle to rotate</p>
+    </div>
+
+    <div class="task-section locked" id="task3">
+        <button id="signInBtn">EXECUTE_LOGIN</button>
+        <div class="progress-bar" id="spamBar"><div id="fill"></div></div>
+        <p class="hint" style="text-align:center;">Multi-tap bypass required</p>
+    </div>
+</div>
+
+<script>
+    // --- STEP 0: LOGIC (QUESTIONS) ---
+    const questions = [
+        { q: "What color is a mirror?", a: "green" },
+        { q: "Input the 4th prime number:", a: "7" }
+    ];
+    let qIndex = 0;
+    const qText = document.getElementById('qText');
+    const qInput = document.getElementById('qInput');
+
+    qInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            if (qInput.value.toLowerCase().trim() === questions[qIndex].a) {
+                qIndex++;
+                if (qIndex < questions.length) {
+                    qText.textContent = "Q: " + questions[qIndex].q;
+                    qInput.value = "";
+                } else {
+                    document.getElementById('task0').classList.add('locked');
+                    qText.classList.add('success-flash');
+                    qText.textContent = "GATE 0: VERIFIED ✓";
+                    qInput.disabled = true;
+                    document.getElementById('task1').classList.remove('locked');
+                    document.getElementById('userInput').focus();
+                }
+            } else {
+                alert("INCORRECT. RESTARTING INTERVIEW.");
+                qIndex = 0;
+                qText.textContent = "Q: " + questions[0].q;
+                qInput.value = "";
+            }
+        }
+    });
+
+    // --- STEP 1: LOGIC (QWERTY DE-SYNCHRONIZATION) ---
+    const userInput = document.getElementById('userInput');
+    const userHint = document.getElementById('userHint');
+    
+    const qwertyShiftCodes = {
+        'KeyS': 'A', 'KeyF': 'D', 'Comma': 'M', 'KeyO': 'I', 'KeyM': 'N'
+    };
+
+    userInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            if (userInput.value === "ADMIN") {
+                triggerUsernameSuccess();
+            } else {
+                alert("INVALID USERNAME PROFILE");
+            }
+            return;
+        }
+
+        if (e.key.length !== 1) return; 
+        e.preventDefault(); 
+        
+        if (qwertyShiftCodes[e.code]) {
+            const finalChar = qwertyShiftCodes[e.code];
+            const start = userInput.selectionStart;
+            const end = userInput.selectionEnd;
+            userInput.value = userInput.value.substring(0, start) + finalChar + userInput.value.substring(end);
+            userInput.setSelectionRange(start + 1, start + 1);
+        } else {
+            const start = userInput.selectionStart;
+            userInput.value = userInput.value.substring(0, start) + "X" + userInput.value.substring(userInput.selectionEnd);
+            userInput.setSelectionRange(start + 1, start + 1);
+        }
+
+        if (userInput.value === "ADMIN") {
+            triggerUsernameSuccess();
+        }
+    });
+
+    function triggerUsernameSuccess() {
+        userInput.disabled = true;
+        userHint.textContent = "GATE 1: ACCESS GRANTED ✓";
+        userHint.classList.add('success-flash');
+        document.getElementById('task1').classList.add('locked');
+        document.getElementById('task2').classList.remove('locked');
+    }
+
+    // --- STEP 2: LOGIC (ROTARY PASSWORD) ---
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$".split("");
+    const targetPassword = ["P", "4", "$", "$", "W", "0", "R", "D"];
+    let enteredPassword = [];
+    let activeSlot = 0;
+    let rotation = 0;
+    let isDragging = false;
+    let startAngle = 0;
+
+    const dialZone = document.getElementById('dialZone');
+    const charDisplay = document.getElementById('charDisplay');
+    const nextBtn = document.getElementById('nextChar');
+    const slotsContainer = document.getElementById('slotsContainer');
+    const passHint = document.getElementById('passHint');
+
+    for(let i=0; i<8; i++) {
+        let s = document.createElement('div');
+        s.className = 'slot';
+        if(i === 0) s.classList.add('active');
+        s.textContent = "_";
+        slotsContainer.appendChild(s);
+    }
+
+    dialZone.addEventListener('mousedown', (e) => {
+        isDragging = true;
+        const rect = dialZone.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX) - rotation;
+    });
+
+    document.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const rect = dialZone.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        rotation = Math.atan2(e.clientY - centerY, e.clientX - centerX) - startAngle;
+        
+        dialZone.style.transform = `rotate(${rotation}rad)`;
+        
+        let deg = rotation * (180 / Math.PI);
+        // Normalize degrees to be strictly within 0 - 360 loop boundaries
+        deg = (deg % 360 + 360) % 360; 
+        
+        // Dynamic map calculation matching absolute character lengths
+        let charIndex = Math.floor((deg / 360) * chars.length);
+        charIndex = Math.min(Math.max(charIndex, 0), chars.length - 1);
+        
+        charDisplay.textContent = chars[charIndex];
+        charDisplay.style.transform = `rotate(${-rotation}rad)`;
+    });
+
+    document.addEventListener('mouseup', () => isDragging = false);
+
+    nextBtn.addEventListener('click', () => {
+        const slots = document.querySelectorAll('.slot');
+        if (activeSlot < 8) {
+            let selectedChar = charDisplay.textContent;
+            enteredPassword.push(selectedChar);
+            
+            slots[activeSlot].textContent = selectedChar;
+            slots[activeSlot].classList.remove('active');
+            
+            activeSlot++;
+            if (activeSlot < 8) {
+                slots[activeSlot].classList.add('active');
+            } else {
+                let isMatch = true;
+                for(let i=0; i<8; i++) {
+                    if(enteredPassword[i] !== targetPassword[i]) isMatch = false;
+                }
+
+                if(isMatch) {
+                    passHint.textContent = "GATE 2: PASSWORD VALID ✓";
+                    passHint.classList.add('success-flash');
+                    document.getElementById('task2').classList.add('locked');
+                    document.getElementById('task3').classList.remove('locked');
+                    document.getElementById('signInBtn').classList.add('ready');
+                } else {
+                    alert("CIPHER MISMATCH. RESETTING PASSPHRASE ARRAY.");
+                    enteredPassword = [];
+                    activeSlot = 0;
+                    slots.forEach((s, idx) => {
+                        s.textContent = "_";
+                        s.classList.remove('active');
+                        if(idx === 0) s.classList.add('active');
+                    });
+                }
+            }
+        }
+    });
+
+    // --- STEP 3: LOGIC (SPAM DECAY) ---
+    const btn = document.getElementById('signInBtn');
+    const fill = document.getElementById('fill');
+    const bar = document.getElementById('spamBar');
+    let clicks = 0;
+    let decayTimer;
+
+    btn.addEventListener('click', () => {
+        if (!btn.classList.contains('ready')) return;
+        bar.style.display = 'block';
+        clicks++;
+        
+        fill.style.width = (clicks / 30) * 100 + "%";
+
+        clearInterval(decayTimer);
+        decayTimer = setInterval(() => {
+            if (clicks > 0) {
+                clicks -= 0.6; 
+                fill.style.width = (clicks / 30) * 100 + "%";
+            }
+        }, 100);
+
+        if (clicks >= 30) {
+            clearInterval(decayTimer);
+            alert("ACCESS GRANTED. YOU ARE A TRUE FRONTEND SURVIVOR.");
+            window.location.reload();
+        }
+    });
+</script>
+
+</body>
+</html>
