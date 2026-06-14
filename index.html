@@ -22,10 +22,12 @@
             align-items: center;
             height: 100vh;
             overflow: hidden;
+            touch-action: manipulation; /* Prevents double-tap zooming on mobile */
         }
 
         .terminal {
-            width: 440px;
+            width: 90%;
+            max-width: 440px;
             background: var(--panel-bg);
             border: 1px solid #30363d;
             padding: 25px;
@@ -52,9 +54,10 @@
             background: #000;
             border: 1px solid #333;
             color: var(--neon-pink);
-            padding: 8px;
+            padding: 12px; /* Slightly larger targets for mobile thumbs */
             margin-top: 10px;
             outline: none;
+            font-size: 1rem; /* Prevents iOS from auto-zooming into inputs */
         }
 
         .username-box input {
@@ -78,7 +81,7 @@
             display: flex; align-items: center; justify-content: center;
             cursor: grab;
             position: relative;
-            touch-action: none;
+            touch-action: none; /* Crucial for mobile drag physics */
         }
         .dial-inner {
             width: 80px; height: 80px;
@@ -95,18 +98,16 @@
         .pass-slots { display: flex; gap: 4px; justify-content: center; margin-bottom: 15px; }
         .slot { width: 28px; height: 35px; border-bottom: 2px solid #333; text-align: center; font-size: 1.1rem; }
         .slot.active { border-color: var(--neon-blue); }
-        .slot.wrong-lock { border-color: var(--neon-pink); color: var(--neon-pink); }
 
         .arrow-btn {
-            background: #333; color: white; border: none; width: 40px; height: 40px;
+            background: #333; color: white; border: none; width: 44px; height: 44px;
             border-radius: 4px; cursor: pointer; font-size: 1.2rem;
         }
-        .arrow-btn:hover { background: var(--neon-blue); color: #000; }
 
         /* Step 3: Spam */
         #signInBtn {
-            width: 100%; padding: 12px; border: 1px solid #333; background: #161b22;
-            color: #555; font-weight: bold; cursor: not-allowed;
+            width: 100%; padding: 15px; border: 1px solid #333; background: #161b22;
+            color: #555; font-weight: bold; cursor: not-allowed; font-size: 1rem;
         }
         #signInBtn.ready { color: var(--neon-blue); border-color: var(--neon-blue); cursor: pointer; }
         .progress-bar { width: 100%; height: 6px; background: #111; margin-top: 10px; display: none; }
@@ -124,7 +125,7 @@
     <div class="task-section" id="task0">
         <p id="qText" style="font-size: 0.8rem;">Q: What color is a mirror?</p>
         <div class="question-box">
-            <input type="text" id="qInput" placeholder="Answer..." autocomplete="off">
+            <input type="text" id="qInput" placeholder="Answer..." autocomplete="off" enterkeyhint="go">
         </div>
         <p class="hint">Stage 1: Identity Interview</p>
     </div>
@@ -132,7 +133,7 @@
     <div class="task-section locked" id="task1">
         <p style="font-size: 0.8rem;">Target Username: <span style="color: var(--neon-pink);">ADMIN</span></p>
         <div class="username-box">
-            <input type="text" id="userInput" placeholder="Type 'ADMIN' here..." autocomplete="off">
+            <input type="text" id="userInput" placeholder="Type 'ADMIN' here..." autocomplete="off" enterkeyhint="done">
         </div>
         <p class="hint" id="userHint">Warning: Keyboard Matrix Desynced</p>
     </div>
@@ -147,7 +148,7 @@
             </div>
             <button class="arrow-btn" id="nextChar">OK</button>
         </div>
-        <p class="hint" style="text-align: center;" id="passHint">Click & Drag circle to rotate</p>
+        <p class="hint" style="text-align: center;" id="passHint">Drag circle to rotate</p>
     </div>
 
     <div class="task-section locked" id="task3">
@@ -167,27 +168,34 @@
     const qText = document.getElementById('qText');
     const qInput = document.getElementById('qInput');
 
-    qInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') {
-            if (qInput.value.toLowerCase().trim() === questions[qIndex].a) {
-                qIndex++;
-                if (qIndex < questions.length) {
-                    qText.textContent = "Q: " + questions[qIndex].q;
-                    qInput.value = "";
-                } else {
-                    document.getElementById('task0').classList.add('locked');
-                    qText.classList.add('success-flash');
-                    qText.textContent = "GATE 0: VERIFIED ✓";
-                    qInput.disabled = true;
-                    document.getElementById('task1').classList.remove('locked');
-                    document.getElementById('userInput').focus();
-                }
-            } else {
-                alert("INCORRECT. RESTARTING INTERVIEW.");
-                qIndex = 0;
-                qText.textContent = "Q: " + questions[0].q;
+    function checkQuestionAnswer() {
+        if (qInput.value.toLowerCase().trim() === questions[qIndex].a) {
+            qIndex++;
+            if (qIndex < questions.length) {
+                qText.textContent = "Q: " + questions[qIndex].q;
                 qInput.value = "";
+            } else {
+                document.getElementById('task0').classList.add('locked');
+                qText.classList.add('success-flash');
+                qText.textContent = "GATE 0: VERIFIED ✓";
+                qInput.disabled = true;
+                qInput.blur(); // Dismiss mobile keyboard
+                document.getElementById('task1').classList.remove('locked');
+                document.getElementById('userInput').focus();
             }
+        } else {
+            alert("INCORRECT. RESTARTING INTERVIEW.");
+            qIndex = 0;
+            qText.textContent = "Q: " + questions[0].q;
+            qInput.value = "";
+        }
+    }
+
+    // Listens for mobile "Go/Enter/Done" buttons smoothly
+    qInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            checkQuestionAnswer();
         }
     });
 
@@ -232,13 +240,14 @@
 
     function triggerUsernameSuccess() {
         userInput.disabled = true;
+        userInput.blur(); // Dismiss mobile keyboard
         userHint.textContent = "GATE 1: ACCESS GRANTED ✓";
         userHint.classList.add('success-flash');
         document.getElementById('task1').classList.add('locked');
         document.getElementById('task2').classList.remove('locked');
     }
 
-    // --- STEP 2: LOGIC (ROTARY PASSWORD) ---
+    // --- STEP 2: LOGIC (ROTARY PASSWORD WITH MOBILE TOUCH INTERACTION) ---
     const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$".split("");
     const targetPassword = ["P", "4", "$", "$", "W", "0", "R", "D"];
     let enteredPassword = [];
@@ -261,36 +270,48 @@
         slotsContainer.appendChild(s);
     }
 
-    dialZone.addEventListener('mousedown', (e) => {
+    function startDrag(clientX, clientY) {
         isDragging = true;
         const rect = dialZone.getBoundingClientRect();
         const centerX = rect.left + rect.width / 2;
         const centerY = rect.top + rect.height / 2;
-        startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX) - rotation;
-    });
+        startAngle = Math.atan2(clientY - centerY, clientX - centerX) - rotation;
+    }
 
-    document.addEventListener('mousemove', (e) => {
+    function updateDrag(clientX, clientY) {
         if (!isDragging) return;
         const rect = dialZone.getBoundingClientRect();
         const centerX = rect.left + rect.width / 2;
         const centerY = rect.top + rect.height / 2;
-        rotation = Math.atan2(e.clientY - centerY, e.clientX - centerX) - startAngle;
+        rotation = Math.atan2(clientY - centerY, clientX - centerX) - startAngle;
         
         dialZone.style.transform = `rotate(${rotation}rad)`;
         
         let deg = rotation * (180 / Math.PI);
-        // Normalize degrees to be strictly within 0 - 360 loop boundaries
         deg = (deg % 360 + 360) % 360; 
         
-        // Dynamic map calculation matching absolute character lengths
         let charIndex = Math.floor((deg / 360) * chars.length);
         charIndex = Math.min(Math.max(charIndex, 0), chars.length - 1);
         
         charDisplay.textContent = chars[charIndex];
         charDisplay.style.transform = `rotate(${-rotation}rad)`;
-    });
+    }
 
+    // Desktop Mouse Events
+    dialZone.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+    document.addEventListener('mousemove', (e) => updateDrag(e.clientX, e.clientY));
     document.addEventListener('mouseup', () => isDragging = false);
+
+    // Mobile Touch Events 
+    dialZone.addEventListener('touchstart', (e) => {
+        const touch = e.touches[0];
+        startDrag(touch.clientX, touch.clientY);
+    });
+    document.addEventListener('touchmove', (e) => {
+        const touch = e.touches[0];
+        updateDrag(touch.clientX, touch.clientY);
+    });
+    document.addEventListener('touchend', () => isDragging = false);
 
     nextBtn.addEventListener('click', () => {
         const slots = document.querySelectorAll('.slot');
